@@ -668,7 +668,12 @@ void h_share_model(state_ikfom &s, esekfom::dyn_share_datastruct<double> &ekfom_
         {
             /** Find the closest surfaces in the map **/
             ikdtree.Nearest_Search(point_world, NUM_MATCH_POINTS, points_near, pointSearchSqDis);
-            point_selected_surf[i] = points_near.size() < NUM_MATCH_POINTS ? false : pointSearchSqDis[NUM_MATCH_POINTS - 1] > 5 ? false : true;
+            // Relaxed correspondence radius (sqrt(100)=10m vs upstream 2.24m):
+            // FAST-LIO's world pose is no longer used for the saved map (save_pcd
+            // anchors /cloud_registered_body to ground-truth TF), so we accept a
+            // larger drift before dropping points, which stops the "No Effective
+            // Points!" lock-loss cascade on long runs.
+            point_selected_surf[i] = points_near.size() < NUM_MATCH_POINTS ? false : pointSearchSqDis[NUM_MATCH_POINTS - 1] > 100 ? false : true;
         }
 
         if (!point_selected_surf[i]) continue;
@@ -680,7 +685,7 @@ void h_share_model(state_ikfom &s, esekfom::dyn_share_datastruct<double> &ekfom_
             float pd2 = pabcd(0) * point_world.x + pabcd(1) * point_world.y + pabcd(2) * point_world.z + pabcd(3);
             float s = 1 - 0.9 * fabs(pd2) / sqrt(p_body.norm());
 
-            if (s > 0.9)
+            if (s > 0.5)  // relaxed from 0.9 to tolerate drift (see above)
             {
                 point_selected_surf[i] = true;
                 normvec->points[i].x = pabcd(0);
